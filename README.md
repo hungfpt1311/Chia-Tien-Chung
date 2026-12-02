@@ -53,7 +53,9 @@ Mở <http://127.0.0.1:5173>. API chạy ở <http://127.0.0.1:3000>, và Vite t
 
 | Lệnh | Tác dụng |
 |---|---|
-| `npm test` | Unit test và test API của US-01..US-03 (tạo SQLite tạm riêng, không đụng `dev.db`) |
+| `npm test` | Vitest: unit + API test của server (SQLite tạm riêng, không đụng `dev.db`) và test component của client |
+| `npx playwright install chromium` | Tải trình duyệt cho E2E (chỉ lần đầu) |
+| `npm run test:e2e` | Playwright: tự bật API ở cổng 3100 và client ở 5180 với `server/prisma/e2e.db`, chạy luồng chính |
 | `npm run lint` | ESLint cho toàn bộ TypeScript |
 | `npm run build` | Build server và client |
 | `cd server && npx prisma studio` | Xem dữ liệu trong DB trên trình duyệt |
