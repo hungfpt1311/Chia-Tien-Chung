@@ -1,73 +1,69 @@
-import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
-import { send, startTestServer, type TestServer } from './test-server.js'
+// US-02 API tests.
+import request from 'supertest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp } from './helpers/test-app.js'
 
-let t: TestServer
-before(async () => { t = await startTestServer() })
-after(async () => { await t.close() })
+let t: TestApp
+beforeAll(async () => { t = await createTestApp() })
+afterAll(async () => { await t.cleanup() })
 
 async function create(name = 'Phòng 302', memberName = 'Lan') {
-  const response = await send('POST', `${t.api}/households`, { name, memberName })
-  assert.equal(response.status, 201)
-  return response.json()
+  const response = await request(t.app).post('/api/households').send({ name, memberName })
+  expect(response.status).toBe(201)
+  return response.body
 }
+const join = (inviteCode: string, memberName: string) =>
+  request(t.app).post('/api/households/join').send({ inviteCode, memberName })
 
-test('US-02 AC1: creating a household returns an 8-char invite code and the creator as first member', async () => {
-  const { household, member } = await create('  Phòng 302 ', ' Lan ')
-  assert.equal(household.name, 'Phòng 302')
-  assert.match(household.inviteCode, /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/)
-  assert.deepEqual(household.members.map((m: { name: string }) => m.name), ['Lan'])
-  assert.equal(member.name, 'Lan')
-  assert.equal(member.householdId, household.id)
+describe('/api/households (US-02)', () => {
+  it('AC1: creating a household returns an 8-char invite code and the creator as first member', async () => {
+    const { household, member } = await create('  Phòng 302 ', ' Lan ')
+    expect(household.name).toBe('Phòng 302')
+    expect(household.inviteCode).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/)
+    expect(household.members.map((m: { name: string }) => m.name)).toEqual(['Lan'])
+    expect(member).toMatchObject({ name: 'Lan', householdId: household.id })
 
-  const fetched = await fetch(`${t.api}/households/${household.id}`)
-  assert.equal(fetched.status, 200)
-  assert.equal((await fetched.json()).inviteCode, household.inviteCode)
-})
-
-test('US-02: invalid create/join input returns 400 { error }', async () => {
-  for (const body of [null, { name: '', memberName: 'Lan' }, { name: 'P', memberName: '  ' }, { name: 'a'.repeat(61), memberName: 'Lan' }]) {
-    const response = await send('POST', `${t.api}/households`, body)
-    assert.equal(response.status, 400, JSON.stringify(body))
-    assert.equal(typeof (await response.json()).error, 'string')
-  }
-  const join = await send('POST', `${t.api}/households/join`, { inviteCode: '', memberName: 'Minh' })
-  assert.equal(join.status, 400)
-})
-
-test('US-02 AC2: the right code adds the member; a wrong code is rejected and members stay the same', async () => {
-  const { household } = await create()
-  const joined = await send('POST', `${t.api}/households/join`, {
-    inviteCode: ` ${household.inviteCode.toLowerCase()} `,
-    memberName: 'Minh',
+    const fetched = await request(t.app).get(`/api/households/${household.id}`)
+    expect(fetched.status).toBe(200)
+    expect(fetched.body.inviteCode).toBe(household.inviteCode)
   })
-  assert.equal(joined.status, 201)
-  const body = await joined.json()
-  assert.equal(body.member.name, 'Minh')
-  assert.deepEqual(body.household.members.map((m: { name: string }) => m.name), ['Lan', 'Minh'])
 
-  const wrong = await send('POST', `${t.api}/households/join`, { inviteCode: 'WRONG123', memberName: 'Hà' })
-  assert.equal(wrong.status, 404)
-  assert.equal((await wrong.json()).error, 'Mã mời không đúng.')
-  assert.equal(await t.prisma.member.count({ where: { householdId: household.id } }), 2)
-})
+  it('invalid create/join input returns 400 { error }', async () => {
+    for (const body of [null, { name: '', memberName: 'Lan' }, { name: 'P', memberName: '  ' }, { name: 'a'.repeat(61), memberName: 'Lan' }]) {
+      const response = await request(t.app).post('/api/households').type('json').send(JSON.stringify(body))
+      expect(response.status, JSON.stringify(body)).toBe(400)
+      expect(typeof response.body.error).toBe('string')
+    }
+    expect((await join('', 'Minh')).status).toBe(400)
+  })
 
-test('US-02 AC3: a household with 8 members rejects the 9th', async () => {
-  const { household } = await create('Nhà đông', 'P1')
-  for (let i = 2; i <= 8; i++) {
-    const response = await send('POST', `${t.api}/households/join`, { inviteCode: household.inviteCode, memberName: `P${i}` })
-    assert.equal(response.status, 201)
-  }
-  const ninth = await send('POST', `${t.api}/households/join`, { inviteCode: household.inviteCode, memberName: 'P9' })
-  assert.equal(ninth.status, 409)
-  assert.equal((await ninth.json()).error, 'Nhà đã đủ người.')
-  assert.equal(await t.prisma.member.count({ where: { householdId: household.id } }), 8)
-})
+  it('AC2: the right code adds the member; a wrong code is rejected and members stay the same', async () => {
+    const { household } = await create()
+    const joined = await join(` ${household.inviteCode.toLowerCase()} `, 'Minh')
+    expect(joined.status).toBe(201)
+    expect(joined.body.member.name).toBe('Minh')
+    expect(joined.body.household.members.map((m: { name: string }) => m.name)).toEqual(['Lan', 'Minh'])
 
-test('US-02: unknown household id returns 404', async () => {
-  for (const id of ['999999', 'abc']) {
-    const response = await fetch(`${t.api}/households/${id}`)
-    assert.equal(response.status, 404)
-    assert.equal(typeof (await response.json()).error, 'string')
-  }
+    const wrong = await join('WRONG123', 'Hà')
+    expect(wrong.status).toBe(404)
+    expect(wrong.body.error).toBe('Mã mời không đúng.')
+    expect(await t.prisma.member.count({ where: { householdId: household.id } })).toBe(2)
+  })
+
+  it('AC3: a household with 8 members rejects the 9th', async () => {
+    const { household } = await create('Nhà đông', 'P1')
+    for (let i = 2; i <= 8; i++) expect((await join(household.inviteCode, `P${i}`)).status).toBe(201)
+    const ninth = await join(household.inviteCode, 'P9')
+    expect(ninth.status).toBe(409)
+    expect(ninth.body.error).toBe('Nhà đã đủ người.')
+    expect(await t.prisma.member.count({ where: { householdId: household.id } })).toBe(8)
+  })
+
+  it('unknown household id returns 404', async () => {
+    for (const id of ['999999', 'abc']) {
+      const response = await request(t.app).get(`/api/households/${id}`)
+      expect(response.status).toBe(404)
+      expect(response.body.error).toBe('Không tìm thấy nhà.')
+    }
+  })
 })
