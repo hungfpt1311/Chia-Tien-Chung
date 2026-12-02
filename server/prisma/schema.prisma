@@ -17,3 +17,20 @@ model Expense {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+// US-02: a shared flat/room. Members join with the invite code.
+model Household {
+  id         Int      @id @default(autoincrement())
+  name       String
+  inviteCode String   @unique
+  createdAt  DateTime @default(now())
+  members    Member[]
+}
+
+model Member {
+  id          Int       @id @default(autoincrement())
+  name        String
+  householdId Int
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+}
