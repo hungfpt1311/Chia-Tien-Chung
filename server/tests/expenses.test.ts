@@ -10,28 +10,31 @@ afterAll(async () => { await t.cleanup() })
 const valid = { description: '  Đi chợ  ', amount: 230000, payerName: ' Lan ', paidAt: '2026-12-01' }
 
 describe('/api/expenses (US-01)', () => {
-  it('AC3: invalid input returns 400 { error } and saves nothing', async () => {
-    const invalid = [
-      null,
-      { ...valid, description: '   ' },
-      { ...valid, description: 'a'.repeat(81) },
-      { ...valid, amount: 0 },
-      { ...valid, amount: -5000 },
-      { ...valid, amount: 1500.5 },
-      { ...valid, amount: '230000' },
-      { ...valid, payerName: '' },
-      { ...valid, paidAt: '01/12/2026' },
-      { ...valid, paidAt: '2026-02-30' },
-      { ...valid, paidAt: '2999-01-01' },
-      { ...valid, extra: true },
+  it('AC3: invalid input returns 400 with the exact reason and saves nothing', async () => {
+    // Weak-test fix: this used to check only `typeof error === 'string'`, which passed for any
+    // message, including zod's English default for unknown keys. Each case now names its reason.
+    const invalid: [object, string][] = [
+      [{ ...valid, description: '   ' }, 'Nhập nội dung khoản chi.'],
+      [{ ...valid, description: 'a'.repeat(81) }, 'Nội dung tối đa 80 ký tự.'],
+      [{ ...valid, amount: 0 }, 'Số tiền tối thiểu là 1.000đ.'],
+      [{ ...valid, amount: -5000 }, 'Số tiền tối thiểu là 1.000đ.'],
+      [{ ...valid, amount: 1500.5 }, 'Số tiền phải là số nguyên (VND).'],
+      [{ ...valid, amount: '230000' }, 'Số tiền phải là một số.'],
+      [{ ...valid, amount: 100_000_001 }, 'Số tiền tối đa là 100.000.000đ.'],
+      [{ ...valid, payerName: '' }, 'Nhập tên người trả.'],
+      [{ ...valid, paidAt: '01/12/2026' }, 'Ngày chi phải có dạng YYYY-MM-DD.'],
+      [{ ...valid, paidAt: '2026-02-30' }, 'Ngày chi không hợp lệ.'],
+      [{ ...valid, paidAt: '2999-01-01' }, 'Ngày chi không được ở tương lai.'],
+      [{ ...valid, extra: true }, 'Trường không được hỗ trợ: extra.'],
     ]
-    for (const body of invalid) {
-      const response = await request(t.app).post('/api/expenses').send(body ?? 'null').type('json')
+    for (const [body, reason] of invalid) {
+      const response = await request(t.app).post('/api/expenses').send(body)
       expect(response.status, JSON.stringify(body)).toBe(400)
-      expect(typeof response.body.error).toBe('string')
+      expect(response.body, JSON.stringify(body)).toEqual({ error: reason })
     }
     const malformed = await request(t.app).post('/api/expenses').type('json').send('{"amount":')
     expect(malformed.status).toBe(400)
+    expect(malformed.body).toEqual({ error: 'Dữ liệu gửi lên không phải JSON hợp lệ.' })
     expect(await t.prisma.expense.count()).toBe(0)
   })
 
