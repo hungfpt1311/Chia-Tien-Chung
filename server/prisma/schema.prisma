@@ -1,0 +1,19 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// US-01: one shared expense. Money is stored as whole VND (Int), never as a float.
+model Expense {
+  id          Int      @id @default(autoincrement())
+  description String
+  amount      Int
+  payerName   String
+  paidAt      String // calendar date "YYYY-MM-DD"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
