@@ -1,12 +1,24 @@
+// US-03: inside a household the payer and participants are member ids; the server fills payerName.
 export type ExpenseInput = {
   description: string
   amount: number
-  payerName: string
   paidAt: string // YYYY-MM-DD
+  householdId: number
+  payerId: number
+  participantIds: number[]
 }
 
-export type Expense = ExpenseInput & {
+export type Share = { memberId: number; amount: number }
+
+export type Expense = {
   id: number
+  description: string
+  amount: number
+  paidAt: string
+  payerName: string
+  householdId: number | null
+  payerId: number | null
+  shares: Share[]
   createdAt: string
   updatedAt: string
 }
@@ -27,7 +39,8 @@ function json(method: 'POST' | 'PUT', input: ExpenseInput): RequestInit {
 }
 
 export const expensesApi = {
-  list: (signal?: AbortSignal) => request<Expense[]>(endpoint, { signal }),
+  list: (householdId: number, signal?: AbortSignal) =>
+    request<Expense[]>(`${endpoint}?householdId=${householdId}`, { signal }),
   create: (input: ExpenseInput) => request<Expense>(endpoint, json('POST', input)),
   update: (id: number, input: ExpenseInput) => request<Expense>(`${endpoint}/${id}`, json('PUT', input)),
   remove: (id: number) => request<void>(`${endpoint}/${id}`, { method: 'DELETE' }),

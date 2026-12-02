@@ -46,3 +46,15 @@ button.danger { color: #b91c1c; border-color: #fecaca; }
   .expenses li { grid-template-columns: minmax(0, 1fr) auto; }
   .expenses li .actions { grid-column: 1 / -1; }
 }
+
+/* US-02 household */
+.page-top { padding-bottom: 0; }
+.invite-code { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.12em; font-size: 1.05rem; }
+.household-bar { display: grid; gap: 8px; }
+
+/* US-03 split */
+select { font: inherit; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; min-width: 0; }
+.participants { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 12px; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.participants legend { font-weight: 600; font-size: 0.9rem; padding: 0 4px; }
+label.check { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.shares { font-size: 0.85rem; overflow-wrap: anywhere; }

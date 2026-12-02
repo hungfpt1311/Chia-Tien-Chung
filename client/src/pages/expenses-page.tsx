@@ -1,7 +1,9 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import { expensesApi, type Expense, type ExpenseInput } from '../api/expenses.ts'
+import type { Household } from '../api/households.ts'
 
-type FormState = { description: string; amount: string; payerName: string; paidAt: string }
+type FormState = { description: string; amount: string; payerId: number; participantIds: number[]; paidAt: string }
+type Props = { household: Household; memberId: number }
 
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 
@@ -16,7 +18,14 @@ function formatDate(isoDate: string): string {
   return `${day}/${month}/${year}`
 }
 
-const emptyForm = (): FormState => ({ description: '', amount: '', payerName: '', paidAt: today() })
+// US-03 defaults: I paid, and the whole household shares it.
+const emptyForm = (household: Household, memberId: number): FormState => ({
+  description: '',
+  amount: '',
+  payerId: memberId,
+  participantIds: household.members.map((m) => m.id),
+  paidAt: today(),
+})
 
 // Same rules as server/src/schemas/expense.ts, so obvious mistakes never reach the API (US-01 AC2).
 function validate(form: FormState): string | null {
@@ -27,35 +36,36 @@ function validate(form: FormState): string | null {
   const amount = Number(form.amount)
   if (amount < 1000) return 'Số tiền tối thiểu là 1.000đ.'
   if (amount > 100_000_000) return 'Số tiền tối đa là 100.000.000đ.'
-  const payer = form.payerName.trim()
-  if (!payer) return 'Nhập tên người trả.'
-  if (payer.length > 40) return 'Tên người trả tối đa 40 ký tự.'
+  if (form.participantIds.length === 0) return 'Chọn ít nhất 1 người cùng chia.' // US-03 AC3
   if (!form.paidAt) return 'Chọn ngày chi.'
   if (form.paidAt > today()) return 'Ngày chi không được ở tương lai.'
   return null
 }
 
-function toInput(form: FormState): ExpenseInput {
+function toInput(form: FormState, householdId: number): ExpenseInput {
   return {
     description: form.description.trim(),
     amount: Number(form.amount),
-    payerName: form.payerName.trim(),
     paidAt: form.paidAt,
+    householdId,
+    payerId: form.payerId,
+    participantIds: form.participantIds,
   }
 }
 
-export default function ExpensesPage() {
+export default function ExpensesPage({ household, memberId }: Props) {
+  const nameOf = (id: number) => household.members.find((m) => m.id === id)?.name ?? `#${id}`
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [form, setForm] = useState<FormState>(emptyForm)
+  const [form, setForm] = useState<FormState>(() => emptyForm(household, memberId))
   const [editingId, setEditingId] = useState<number | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   async function reload(signal?: AbortSignal) {
     try {
-      setExpenses(await expensesApi.list(signal))
+      setExpenses(await expensesApi.list(household.id, signal))
       setLoadError(null)
     } catch (error) {
       if (!signal?.aborted) setLoadError((error as Error).message)
@@ -68,10 +78,26 @@ export default function ExpensesPage() {
     const controller = new AbortController()
     void reload(controller.signal)
     return () => controller.abort()
-  }, [])
+  }, [household.id])
 
-  function update(field: keyof FormState, value: string) {
+  // Review fix: a member who joins later (picked up by the focus refresh in app.tsx) is ticked by default too.
+  const memberCount = household.members.length
+  useEffect(() => {
+    if (editingId === null) setForm((current) => ({ ...current, participantIds: household.members.map((m) => m.id) }))
+  }, [memberCount])
+
+  function update(field: 'description' | 'amount' | 'paidAt', value: string) {
     setForm((current) => ({ ...current, [field]: value }))
+    setFormError(null)
+  }
+
+  function toggleParticipant(id: number) {
+    setForm((current) => ({
+      ...current,
+      participantIds: current.participantIds.includes(id)
+        ? current.participantIds.filter((x) => x !== id)
+        : [...current.participantIds, id],
+    }))
     setFormError(null)
   }
 
@@ -80,7 +106,8 @@ export default function ExpensesPage() {
     setForm({
       description: expense.description,
       amount: String(expense.amount),
-      payerName: expense.payerName,
+      payerId: expense.payerId ?? memberId,
+      participantIds: expense.shares.map((s) => s.memberId),
       paidAt: expense.paidAt,
     })
     setFormError(null)
@@ -88,7 +115,7 @@ export default function ExpensesPage() {
 
   function cancelEdit() {
     setEditingId(null)
-    setForm(emptyForm())
+    setForm(emptyForm(household, memberId))
     setFormError(null)
   }
 
@@ -101,8 +128,9 @@ export default function ExpensesPage() {
     }
     setSaving(true)
     try {
-      if (editingId === null) await expensesApi.create(toInput(form))
-      else await expensesApi.update(editingId, toInput(form))
+      const input = toInput(form, household.id)
+      if (editingId === null) await expensesApi.create(input)
+      else await expensesApi.update(editingId, input)
       cancelEdit()
       await reload()
     } catch (error) {
@@ -154,17 +182,36 @@ export default function ExpensesPage() {
           </label>
           <label>
             Người trả
-            <input
-              value={form.payerName}
-              onChange={(event) => update('payerName', event.target.value)}
-              placeholder="VD: Lan"
-            />
+            <select
+              value={form.payerId}
+              onChange={(event) => setForm((current) => ({ ...current, payerId: Number(event.target.value) }))}
+            >
+              {household.members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                  {m.id === memberId ? ' (bạn)' : ''}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Ngày chi
             <input type="date" max={today()} value={form.paidAt} onChange={(event) => update('paidAt', event.target.value)} />
           </label>
         </div>
+        <fieldset className="participants">
+          <legend>Chia cho</legend>
+          {household.members.map((m) => (
+            <label key={m.id} className="check">
+              <input
+                type="checkbox"
+                checked={form.participantIds.includes(m.id)}
+                onChange={() => toggleParticipant(m.id)}
+              />
+              {m.name}
+            </label>
+          ))}
+        </fieldset>
         {formError && (
           <p className="error" role="alert">
             {formError}
@@ -205,6 +252,11 @@ export default function ExpensesPage() {
                   <span className="muted">
                     {expense.payerName} trả · {formatDate(expense.paidAt)}
                   </span>
+                  {expense.shares.length > 0 && (
+                    <span className="muted shares">
+                      Chia cho: {expense.shares.map((s) => `${nameOf(s.memberId)} ${money.format(s.amount)}`).join(' · ')}
+                    </span>
+                  )}
                 </div>
                 <span className="amount">{money.format(expense.amount)}</span>
                 <div className="actions">

@@ -9,11 +9,49 @@ datasource db {
 
 // US-01: one shared expense. Money is stored as whole VND (Int), never as a float.
 model Expense {
-  id          Int      @id @default(autoincrement())
+  id          Int            @id @default(autoincrement())
   description String
   amount      Int
   payerName   String
   paidAt      String // calendar date "YYYY-MM-DD"
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  // US-03: set when the expense belongs to a household; payerName then mirrors the payer's name.
+  householdId Int?
+  household   Household?     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  payerId     Int?
+  payer       Member?        @relation("PaidExpenses", fields: [payerId], references: [id])
+  shares      ExpenseShare[]
+}
+
+// US-03: how much of one expense each member owes. Amounts always add up to Expense.amount.
+model ExpenseShare {
+  id        Int     @id @default(autoincrement())
+  expenseId Int
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  memberId  Int
+  member    Member  @relation(fields: [memberId], references: [id])
+  amount    Int
+
+  @@unique([expenseId, memberId])
+}
+
+// US-02: a shared flat/room. Members join with the invite code.
+model Household {
+  id         Int       @id @default(autoincrement())
+  name       String
+  inviteCode String    @unique
+  createdAt  DateTime  @default(now())
+  members    Member[]
+  expenses   Expense[]
+}
+
+model Member {
+  id          Int            @id @default(autoincrement())
+  name        String
+  householdId Int
+  household   Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdAt   DateTime       @default(now())
+  paid        Expense[]      @relation("PaidExpenses")
+  shares      ExpenseShare[]
 }
