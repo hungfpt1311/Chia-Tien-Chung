@@ -114,3 +114,4 @@ Tiền lưu dạng **số nguyên VND**, không dùng số thực, để tránh 
 - Khi một khoản chi đã được tính vào giao dịch "đã trả" mà bị sửa số tiền, xử lý thế nào?
 - Có cần chốt sổ theo tháng ngay ở MVP không, hay chỉ cần xem số dư hiện tại?
 - Làm tròn phần dư cho người trả có được người dùng chấp nhận không?
+- Khi người trả **không** nằm trong nhóm cùng chia (trả hộ), phần dư làm tròn tính cho ai? Tạm thời (US-03): tính cho người cùng chia có `id` nhỏ nhất.

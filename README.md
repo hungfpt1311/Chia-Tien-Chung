@@ -1,6 +1,6 @@
 # Tiền Chung
 
-Web app giúp nhóm sinh viên ở trọ chung ghi lại các khoản chi chung. Mốc M1 có trang **Khoản chi** và API CRUD cho US-01. Xem [docs/PRD.md](docs/PRD.md) để biết các tính năng tiếp theo (nhà, chia tiền, số dư, trả nợ).
+Web app giúp nhóm sinh viên ở trọ chung ghi lại các khoản chi chung. Đã có: tạo nhà và mời bạn bằng mã (US-02), ghi khoản chi (US-01) và chia đều cho những người được chọn (US-03). Xem [docs/PRD.md](docs/PRD.md) để biết các tính năng tiếp theo (số dư, trả nợ).
 
 ## Yêu cầu
 
@@ -42,16 +42,18 @@ Mở <http://127.0.0.1:5173>. API chạy ở <http://127.0.0.1:3000>, và Vite t
 
 ## Thử nhanh
 
-1. Nhập "Đi chợ", 230000, "Lan", rồi bấm **Lưu**. Khoản chi hiện ở đầu danh sách với số tiền 230.000 ₫. Bấm F5 thì dữ liệu vẫn còn.
-2. Để trống nội dung rồi bấm **Lưu**: hiện "Nhập nội dung khoản chi." và không có gì được lưu.
-3. Bấm **Sửa**, đổi số tiền thành 250000 rồi **Lưu**. Danh sách cập nhật, F5 vẫn giữ giá trị mới.
-4. Bấm **Xóa** rồi xác nhận: khoản chi biến mất.
+1. **Tạo nhà (US-02):** nhập tên nhà "Phòng 302" và tên mình "Lan", bấm **Tạo nhà**. Đầu trang hiện mã mời 8 ký tự và "Lan (bạn)".
+2. **Vào nhà bằng mã:** mở cửa sổ ẩn danh, nhập mã mời (hoa hay thường đều được) và tên "Minh". Quay lại cửa sổ đầu: danh sách thành viên có thêm Minh. Nhập sai mã thì thấy "Mã mời không đúng.".
+3. **Thêm khoản chi (US-01, US-03):** nhập "Đi chợ", 120000. **Người trả** mặc định là mình, **Chia cho** mặc định tick cả nhà. Bấm **Lưu**: khoản chi hiện kèm "Chia cho: ..." và số tiền của từng người.
+4. Bỏ tick hết ô **Chia cho** rồi bấm **Lưu**: hiện "Chọn ít nhất 1 người cùng chia." và không có gì được lưu.
+5. Bấm **Sửa** để đổi số tiền hoặc người cùng chia, **Xóa** để xóa. F5 vẫn giữ dữ liệu.
+6. **Rời nhà trên máy này** chỉ xóa nhà khỏi trình duyệt này; nhà và thành viên vẫn còn trên server.
 
 ## Lệnh khác
 
 | Lệnh | Tác dụng |
 |---|---|
-| `npm test` | Test API của US-01 (tạo SQLite tạm riêng, không đụng `dev.db`) |
+| `npm test` | Unit test và test API của US-01..US-03 (tạo SQLite tạm riêng, không đụng `dev.db`) |
 | `npm run lint` | ESLint cho toàn bộ TypeScript |
 | `npm run build` | Build server và client |
 | `cd server && npx prisma studio` | Xem dữ liệu trong DB trên trình duyệt |
@@ -61,21 +63,28 @@ Mở <http://127.0.0.1:5173>. API chạy ở <http://127.0.0.1:3000>, và Vite t
 
 | Phương thức | Đường dẫn | Thành công |
 |---|---|---|
+| POST | `/api/households` | 201, `{ household, member }`. Body `{ "name", "memberName" }` |
+| POST | `/api/households/join` | 201, `{ household, member }`. Body `{ "inviteCode", "memberName" }`. Sai mã 404, đủ 8 người 409 |
+| GET | `/api/households/:id` | 200, nhà kèm `members` |
+| GET | `/api/expenses?householdId=<id>` | 200, khoản chi của một nhà, kèm `shares` |
 | GET | `/api/expenses` | 200, danh sách (ngày chi mới nhất trước) |
 | GET | `/api/expenses/:id` | 200, một khoản chi |
 | POST | `/api/expenses` | 201, khoản chi vừa tạo |
 | PUT | `/api/expenses/:id` | 200, khoản chi đã sửa |
 | DELETE | `/api/expenses/:id` | 204 |
 
-Body của POST và PUT:
+Body của POST và PUT, khoản chi trong nhà (US-03):
 
 ```json
-{ "description": "Đi chợ", "amount": 230000, "payerName": "Lan", "paidAt": "2026-12-01" }
+{ "description": "Đi chợ", "amount": 120000, "paidAt": "2026-12-01", "householdId": 1, "payerId": 1, "participantIds": [1, 2, 3, 4] }
 ```
+
+Server chia đều cho `participantIds` (phần dư làm tròn cho người trả) và trả về `shares: [{ "memberId", "amount" }]`. Không có nhà thì vẫn dùng body cũ của US-01: `{ "description", "amount", "payerName", "paidAt" }`.
 
 - `description`: 1–80 ký tự sau khi cắt khoảng trắng.
 - `amount`: số nguyên VND, từ 1000 đến 100000000.
-- `payerName`: 1–40 ký tự.
+- `payerName`: 1–40 ký tự (chỉ khi không có nhà).
+- `participantIds`: ít nhất 1 người, tất cả phải thuộc nhà `householdId`.
 - `paidAt`: `YYYY-MM-DD`, không ở tương lai.
 
 Dữ liệu sai trả `400 { "error": "..." }`. Id không tồn tại trả `404 { "error": "..." }`.
