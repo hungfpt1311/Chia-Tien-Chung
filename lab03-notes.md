@@ -4,7 +4,7 @@
 - **Dự án:** Tiền Chung – chia tiền chung cho nhóm bạn ở trọ. Repo: <https://github.com/hungfpt1311/Chia-Tien-Chung>
 - **Hai user story `Must` làm trong Lab 03:**
   1. **US-02:** Tạo nhà và mời bạn cùng phòng (`docs/notes/us-02.md`, `docs/prs/PR-03-us-02.md`)
-  2. **US-03:** Chọn người cùng chia một khoản chi (`docs/notes/us-03.md`, `docs/prs/PR-04-us-03.md`)
+  2. **US-03:** Chọn người cùng chia một khoản chi (`docs/notes/us-03.md`, `docs/prs/PR-03-us-03.md`)
 
 ---
 
@@ -33,7 +33,7 @@
 ### Part C – Verify & review
 - Kiểm tra mọi AC của US-02 (AC1–AC3) và US-03 (AC1–AC3) bằng test tự động và bằng tay trên trình duyệt. Kết quả ghi trong bảng AC của từng PR.
 - `npm test` (19 test), `npm run lint`, `npm run build` đều sạch. Không có `console.log` debug, không commit `.env`.
-- Mỗi PR có ≥ 2 nhận xét review kèm cách xử lý: [docs/prs/PR-03-us-02.md](docs/prs/PR-03-us-02.md), [docs/prs/PR-04-us-03.md](docs/prs/PR-04-us-03.md). Vì làm một mình nên đây là tự review, có ghi rõ trong PR.
+- Hai story được merge chung trong [PR #3](https://github.com/hungfpt1311/Chia-Tien-Chung/pull/3) (nhánh US-03 tạo từ nhánh US-02). Mỗi story có ≥ 2 nhận xét review kèm cách xử lý: [docs/prs/PR-03-us-02.md](docs/prs/PR-03-us-02.md), [docs/prs/PR-03-us-03.md](docs/prs/PR-03-us-03.md). Vì làm một mình nên đây là tự review, có ghi rõ trong PR.
 
 ### Part D – AI Engineering Log & CLAUDE.md
 - Nhật ký: [logs/hungfpt1311.md](logs/hungfpt1311.md), mỗi story 1 entry.
