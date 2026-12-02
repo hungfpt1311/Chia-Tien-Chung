@@ -1,6 +1,7 @@
 export type Member = { id: number; name: string; householdId: number }
 export type Household = { id: number; name: string; inviteCode: string; createdAt: string; members: Member[] }
 export type Session = { householdId: number; memberId: number }
+export type Balance = { memberId: number; name: string; balance: number }
 
 const SESSION_KEY = 'tien-chung-session'
 
@@ -25,6 +26,7 @@ export const householdsApi = {
   join: (inviteCode: string, memberName: string) =>
     post<{ household: Household; member: Member }>('/api/households/join', { inviteCode, memberName }),
   get: (id: number) => request<Household>(`/api/households/${id}`),
+  balances: (id: number, signal?: AbortSignal) => request<Balance[]>(`/api/households/${id}/balances`, { signal }),
 }
 
 // No login yet (PRD: Should, after Session 7): this browser remembers which household/member it is.

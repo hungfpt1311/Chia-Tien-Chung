@@ -58,3 +58,10 @@ select { font: inherit; padding: 8px 10px; border: 1px solid #d1d5db; border-rad
 .participants legend { font-weight: 600; font-size: 0.9rem; padding: 0 4px; }
 label.check { display: flex; align-items: center; gap: 6px; font-weight: 400; }
 .shares { font-size: 0.85rem; overflow-wrap: anywhere; }
+
+/* US-04 balances */
+.page-bottom { padding-top: 0; }
+.balances { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.balances li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid #e5e7eb; border-radius: 8px; }
+.balances .owed { color: #15803d; }
+.balances .owes { color: #b91c1c; }

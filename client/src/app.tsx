@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { householdsApi, session, type Household } from './api/households.ts'
+import BalancesCard from './components/balances-card.tsx'
 import HouseholdBar from './components/household-bar.tsx'
 import ExpensesPage from './pages/expenses-page.tsx'
 import HouseholdPage from './pages/household-page.tsx'
@@ -9,6 +10,7 @@ export default function App() {
   const [current, setCurrent] = useState(session.load)
   const [household, setHousehold] = useState<Household | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [expensesVersion, setExpensesVersion] = useState(0) // US-04: bump to reload balances
 
   useEffect(() => {
     if (!current) return
@@ -62,7 +64,14 @@ export default function App() {
       <div className="page page-top">
         <HouseholdBar household={household} memberId={current.memberId} onLeave={leave} />
       </div>
-      <ExpensesPage household={household} memberId={current.memberId} />
+      <ExpensesPage
+        household={household}
+        memberId={current.memberId}
+        onExpensesChange={() => setExpensesVersion((v) => v + 1)}
+      />
+      <div className="page page-bottom">
+        <BalancesCard householdId={household.id} memberId={current.memberId} refreshKey={expensesVersion} />
+      </div>
     </>
   )
 }
