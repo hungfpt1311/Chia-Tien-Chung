@@ -8,3 +8,5 @@ coverage/
 *.db
 *.db-journal
 server/prisma/.test-*/
+test-results/
+playwright-report/
