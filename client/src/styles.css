@@ -46,3 +46,8 @@ button.danger { color: #b91c1c; border-color: #fecaca; }
   .expenses li { grid-template-columns: minmax(0, 1fr) auto; }
   .expenses li .actions { grid-column: 1 / -1; }
 }
+
+/* US-02 household */
+.page-top { padding-bottom: 0; }
+.invite-code { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.12em; font-size: 1.05rem; }
+.household-bar { display: grid; gap: 8px; }
