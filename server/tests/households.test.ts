@@ -35,6 +35,8 @@ describe('/api/households (US-02)', () => {
       expect(typeof response.body.error).toBe('string')
     }
     expect((await join('', 'Minh')).status).toBe(400)
+    const extra = await request(t.app).post('/api/households').send({ name: 'P', memberName: 'Lan', role: 'admin' })
+    expect(extra.body).toEqual({ error: 'Trường không được hỗ trợ: role.' })
   })
 
   it('AC2: the right code adds the member; a wrong code is rejected and members stay the same', async () => {

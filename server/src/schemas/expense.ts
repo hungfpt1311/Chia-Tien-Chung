@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { strictOptions } from './strict.js'
 
 const MIN_AMOUNT = 1_000
 const MAX_AMOUNT = 100_000_000
@@ -42,7 +43,7 @@ export const expenseInput = z.strictObject({
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày chi phải có dạng YYYY-MM-DD.')
     .refine(isRealDate, 'Ngày chi không hợp lệ.')
     .refine((value) => value <= todayLocal(), 'Ngày chi không được ở tương lai.'),
-}).superRefine((value, ctx) => {
+}, strictOptions).superRefine((value, ctx) => {
   if (value.householdId === undefined) {
     if (value.payerName === undefined) ctx.addIssue({ code: 'custom', message: 'Nhập tên người trả.' })
     if (value.payerId !== undefined || value.participantIds !== undefined)
