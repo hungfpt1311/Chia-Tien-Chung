@@ -12,7 +12,8 @@ Spec: [docs/PRD.md](docs/PRD.md) (US-01..US-05). Đã làm: US-01 (CRUD khoản 
 - DB: Prisma ORM 6 + SQLite (`server/prisma/dev.db`). Chuyển sang PostgreSQL ở Session 9.
 - Validation: zod 4, phía server, trong `server/src/schemas/`.
 - Monorepo: npm workspaces (`client`, `server`). `concurrently` chạy hai dev server cùng lúc.
-- Test: Node test runner (`node:test`) chạy qua `tsx`, mỗi lần chạy dùng một SQLite tạm.
+- Test: Vitest. Server: Vitest + Supertest gọi thẳng `createApp(prisma)` (không `listen`), mỗi file test dùng một SQLite tạm. Client: Vitest + Testing Library + jsdom. E2E: Playwright trong `e2e/`.
+- CI: GitHub Actions (`.github/workflows/ci.yml`) chạy lint, build, `npm test`, `npm run test:e2e` cho mọi PR và khi push lên `main`.
 - Lint: ESLint + typescript-eslint.
 - Node >= 22. npm 11 chặn install script: chỉ Prisma và esbuild được cho phép trong `allowScripts` của `package.json`.
 
@@ -25,7 +26,9 @@ npm run db:setup                # prisma generate + áp dụng migration đã co
 npm run dev                     # client http://127.0.0.1:5173 + API http://127.0.0.1:3000
 npm run dev -w server           # chỉ API
 npm run dev -w client           # chỉ client
-npm test                        # unit test + test API (US-01..US-03) trên SQLite tạm
+npm test                        # Vitest: server (unit + API, SQLite tạm) rồi client (jsdom)
+npm run test:e2e                # Playwright: tự chạy API :3100 + client :5180 với server/prisma/e2e.db
+npx playwright install chromium # chỉ lần đầu, trước test:e2e
 npm run lint                    # ESLint
 npm run build                   # tsc server + tsc/vite build client
 cd server && npx prisma migrate dev --name <change>   # khi đổi schema.prisma
@@ -45,7 +48,9 @@ server/src/routes/       một router cho mỗi entity (expenses.ts, households.
 server/src/schemas/      zod schema (expense.ts, household.ts)
 server/src/services/     hàm thuần không đụng DB, có unit test (split.ts)
 server/prisma/           schema.prisma và migrations/
-server/tests/            test (*.test.ts); test-server.ts khởi động app trên SQLite tạm
+server/tests/            test Vitest (*.test.ts); helpers/test-app.ts tạo app + SQLite tạm
+client/src/__tests__/    test component (*.test.tsx); fake-fetch.ts chỉ giả lập mạng
+e2e/                     Playwright E2E (*.spec.ts); cấu hình ở playwright.config.ts
 docs/                    problem-statement.md, PRD.md
 docs/notes/              kế hoạch đã duyệt + tiến độ của từng story (us-XX.md)
 docs/prs/                bản mô tả PR kèm bảng AC và review
@@ -67,6 +72,16 @@ Templates/               template của môn
 - Khoản chi trong nhà gửi `householdId`, `payerId`, `participantIds`; server kiểm tra mọi id thuộc đúng nhà đó (sai trả 400) và tự điền `payerName`.
 - Chia tiền bằng `splitEqually()` trong `server/src/services/split.ts`: tổng các phần luôn bằng đúng số tiền, phần dư cho người trả.
 - Giới hạn và quy tắc là hằng số có tên (`MAX_MEMBERS`, `INVITE_CODE_LENGTH`), không viết số trực tiếp. Giá trị ngẫu nhiên cần khó đoán thì dùng `crypto`, không dùng `Math.random`.
+
+## Testing rules
+
+- Không bao giờ sửa, xóa, `.skip` hay nới lỏng test để làm test pass khi chưa hỏi. Nếu nghĩ test sai, dừng lại và giải thích.
+- Không hard-code dữ liệu của test, không rẽ nhánh theo `NODE_ENV === 'test'` trong code ứng dụng.
+- Test lỗi phải kiểm tra đúng **lý do** (`toEqual({ error: '...' })`), không chỉ `typeof error === 'string'` hay `toBeDefined()`. Test thay đổi dữ liệu phải kiểm tra cả DB (Prisma) chứ không chỉ status.
+- Chỉ giả lập phần biên (mạng bằng `fakeFetch`), không mock chính hàm/component đang test.
+- Test server không bao giờ đụng `dev.db`: dùng `createTestApp()`. E2E dùng `e2e.db` và port riêng.
+- E2E dùng locator theo vai trò/nhãn (`getByRole`, `getByLabel`), không dùng CSS class.
+- Story mới làm test-first: commit test đỏ (`test: US-XX ... (failing)`) trước, rồi mới commit code làm test xanh.
 
 ## Workflow rules
 
