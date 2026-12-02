@@ -62,7 +62,7 @@ export default function App() {
       <div className="page page-top">
         <HouseholdBar household={household} memberId={current.memberId} onLeave={leave} />
       </div>
-      <ExpensesPage />
+      <ExpensesPage household={household} memberId={current.memberId} />
     </>
   )
 }
