@@ -3,7 +3,8 @@ import { expensesApi, type Expense, type ExpenseInput } from '../api/expenses.ts
 import type { Household } from '../api/households.ts'
 
 type FormState = { description: string; amount: string; payerId: number; participantIds: number[]; paidAt: string }
-type Props = { household: Household; memberId: number }
+// onExpensesChange: called after the list is (re)loaded, so other cards (US-04 balances) can refresh.
+type Props = { household: Household; memberId: number; onExpensesChange?: () => void }
 
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 
@@ -53,7 +54,7 @@ function toInput(form: FormState, householdId: number): ExpenseInput {
   }
 }
 
-export default function ExpensesPage({ household, memberId }: Props) {
+export default function ExpensesPage({ household, memberId, onExpensesChange }: Props) {
   const nameOf = (id: number) => household.members.find((m) => m.id === id)?.name ?? `#${id}`
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
@@ -66,6 +67,7 @@ export default function ExpensesPage({ household, memberId }: Props) {
   async function reload(signal?: AbortSignal) {
     try {
       setExpenses(await expensesApi.list(household.id, signal))
+      onExpensesChange?.()
       setLoadError(null)
     } catch (error) {
       if (!signal?.aborted) setLoadError((error as Error).message)

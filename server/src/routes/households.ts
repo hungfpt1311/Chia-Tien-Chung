@@ -9,6 +9,7 @@ import {
   joinHouseholdInput,
   MAX_MEMBERS,
 } from '../schemas/household.js'
+import { computeBalances } from '../services/balances.js'
 
 const NOT_FOUND = 'Không tìm thấy nhà.'
 const membersInOrder = { members: { orderBy: { id: 'asc' as const } } }
@@ -83,6 +84,25 @@ export function createHouseholdsRouter(prisma: PrismaClient) {
       return
     }
     response.json(household)
+  })
+
+  // US-04: every member's balance in this household (members in id order).
+  router.get('/:id/balances', async (request, response) => {
+    const id = Number(request.params.id)
+    const household = Number.isSafeInteger(id) && id > 0
+      ? await prisma.household.findUnique({
+          where: { id },
+          include: {
+            ...membersInOrder,
+            expenses: { select: { payerId: true, amount: true, shares: { select: { memberId: true, amount: true } } } },
+          },
+        })
+      : null
+    if (!household) {
+      response.status(404).json({ error: NOT_FOUND })
+      return
+    }
+    response.json(computeBalances(household.members, household.expenses))
   })
 
   return router

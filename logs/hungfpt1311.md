@@ -51,3 +51,34 @@
 **What I learned:** Tách phần tính toán ra hàm thuần (`splitEqually`) giúp test các trường hợp làm tròn rất nhanh mà không cần DB. Không tin id do client gửi lên: server phải kiểm tra thành viên có thuộc đúng nhà.
 
 **Rule added to CLAUDE.md:** `"Làm từng bước của kế hoạch; mỗi bước chạy npm test + npm run lint, đọc git diff, rồi 1 commit. Dùng git add -A (không dùng commit -am, vì nó bỏ sót file mới)."` và `"Không thêm comment eslint-disable cho rule mà dự án chưa cài plugin."`
+
+---
+
+## 2026-12-02 – Lab 04: Test setup, CI và US-04 Bảng số dư (test-first)
+
+**Goal:** Dựng test 3 tầng (Vitest + Supertest, Testing Library, Playwright) và CI, rồi làm US-04 theo kiểu test trước, code sau.
+
+**Key prompts:**
+- `"Set up testing for this repo, following CLAUDE.md: server Vitest + Supertest (app without listen, separate SQLite), client Vitest + Testing Library + jsdom, Playwright in /e2e starting both servers. Show me the plan first."`
+- `"Implement US-04 so that the tests in server/tests/balances*.test.ts and client/src/__tests__/balances.test.tsx pass. You must NOT modify the test files. If you think a test is wrong, stop and tell me why."`
+
+**What the agent did:**
+- PR #6: chuyển 19 test server sang Vitest + Supertest, thêm 6 test client, 1 E2E, CI.
+- PR #7: test đỏ US-04 (`ff28d4b`), rồi code (`c770370`).
+
+**What I checked:**
+- `npm test` (server 29, client 9), `npm run test:e2e`, lint, build.
+- CI trên PR #6 xanh.
+- `git diff ff28d4b c770370 -- server/tests client/src/__tests__` rỗng, tức không sửa test.
+- grep dữ liệu test trong `src` không có kết quả.
+- Mutation check cho cả weak test và `computeBalances`.
+- Sau khi chạy E2E, `dev.db` không đổi giờ sửa.
+
+**What was wrong / what I changed:**
+- **Weak test:** test US-01 AC3 chỉ kiểm tra `typeof error === 'string'`. Khi dò từng input, mình thấy trường lạ trả câu tiếng Anh của zod `Unrecognized key: "extra"`. Đã siết test thành `toEqual({ error: '<lý do>' })` (commit đỏ trước), rồi sửa schema để báo bằng tiếng Việt.
+- **Agent gắn `BalancesCard` vào trong `ExpensesPage`:** test US-03 cũ đỏ vì có thêm request. Mình không cho sửa test; đổi sang hiển thị thẻ ở `App`, còn trang khoản chi gọi callback `onExpensesChange`.
+- Lệnh dò lỗi đầu tiên của agent bị treo vì một `cat > file` không có dữ liệu vào, đang chờ stdin. Đã dừng task và chạy lại.
+
+**What I learned:** Test chỉ kiểm tra "có lỗi" mà không kiểm tra "lỗi gì" sẽ xanh cả khi app trả sai lý do. Cách `fakeFetch` ném lỗi khi gặp request lạ cũng giúp bắt được thay đổi ngoài ý muốn.
+
+**Rule added to CLAUDE.md:** `"Không bao giờ sửa, xóa, .skip hay nới lỏng test để làm test pass khi chưa hỏi"` và `"Test lỗi phải kiểm tra đúng lý do (toEqual({ error })), không chỉ typeof/toBeDefined"` (mục Testing rules).
