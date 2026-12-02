@@ -73,6 +73,25 @@ describe('/api/expenses in a household (US-03)', () => {
     expect((await post({ description: 'x', amount: 5000, paidAt: day, payerName: 'A', participantIds: [1] })).status).toBe(400)
   })
 
+  it('editing an expense to include an outsider is rejected and keeps the old split', async () => {
+    const created = (await post(expense(60000, 'Lan', ['Lan', 'Minh']))).body
+    const other = (await request(t.app).post('/api/households').send({ name: 'Nhà B', memberName: 'Người lạ' })).body
+    const edited = await request(t.app)
+      .put(`/api/expenses/${created.id}`)
+      .send({ ...expense(60000, 'Lan', ['Lan']), participantIds: [ids.Lan, other.member.id] })
+    expect(edited.status).toBe(400)
+    expect(edited.body.error).toBe('Người trả hoặc người cùng chia không thuộc nhà này.')
+    const shares = await t.prisma.expenseShare.findMany({ where: { expenseId: created.id }, orderBy: { memberId: 'asc' } })
+    expect(shares.map((s) => [s.memberId, s.amount])).toEqual([[ids.Lan, 30000], [ids.Minh, 30000]])
+  })
+
+  it('a payer from another household is rejected', async () => {
+    const other = (await request(t.app).post('/api/households').send({ name: 'Nhà C', memberName: 'Khách' })).body
+    const response = await post({ ...expense(30000, 'Lan', ['Lan']), payerId: other.member.id })
+    expect(response.status).toBe(400)
+    expect(response.body.error).toBe('Người trả hoặc người cùng chia không thuộc nhà này.')
+  })
+
   it('?householdId= lists only that household and includes shares', async () => {
     await post({ description: 'Không thuộc nhà', amount: 5000, payerName: 'A', paidAt: day })
     const list = (await request(t.app).get(`/api/expenses?householdId=${householdId}`)).body

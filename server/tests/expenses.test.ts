@@ -63,6 +63,13 @@ describe('/api/expenses (US-01)', () => {
     expect(missing.body.error).toBe('Không tìm thấy khoản chi.')
   })
 
+  it('a body larger than 16 kB is rejected with 413 and nothing is saved', async () => {
+    const response = await request(t.app).post('/api/expenses').send({ ...valid, description: 'x'.repeat(20_000) })
+    expect(response.status).toBe(413)
+    expect(response.body).toEqual({ error: 'Dữ liệu gửi lên quá lớn.' })
+    expect(await t.prisma.expense.count()).toBe(0)
+  })
+
   it('AC6: unknown ids return 404 { error }', async () => {
     for (const id of ['999999', 'abc', '0']) {
       const url = `/api/expenses/${id}`
