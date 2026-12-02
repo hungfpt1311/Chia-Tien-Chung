@@ -80,6 +80,12 @@ export default function ExpensesPage({ household, memberId }: Props) {
     return () => controller.abort()
   }, [household.id])
 
+  // Review fix: a member who joins later (picked up by the focus refresh in app.tsx) is ticked by default too.
+  const memberCount = household.members.length
+  useEffect(() => {
+    if (editingId === null) setForm((current) => ({ ...current, participantIds: household.members.map((m) => m.id) }))
+  }, [memberCount])
+
   function update(field: 'description' | 'amount' | 'paidAt', value: string) {
     setForm((current) => ({ ...current, [field]: value }))
     setFormError(null)
